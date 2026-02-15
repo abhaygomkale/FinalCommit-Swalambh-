@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FoodGuard AI - Home</title>
+
+<style>
+
+body {
+    margin: 0;
+    font-family: Comic Sans MS, Arial, sans-serif;
+    background-color: #dfe8e6;
+    text-align: center;
+    padding: 20px;
+    position: relative;
+}
+
+body::before {
+    content: "";
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background-image: url('https://i.pinimg.com/736x/b8/10/73/b8107384d6062d24ab1b87c4c76dde6d.jpg');
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+    opacity: 0.2;
+    z-index: -1;
+}
+
+.logo {
+    width: 75px;
+    height: 75px;
+    background: #2e6f5e;
+    color: white;
+    font-size: 2rem;
+    font-weight: 800;
+    border-radius: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto 5px auto;
+}
+
+h1 {
+    color: #2c4a43;
+    margin: 0;
+}
+
+.subtitle {
+    color: rgb(112,95,95);
+    margin-top: 10px;
+    font-size: 15px;
+    font-weight: 800;
+}
+
+button,input {
+    width: 90%;
+    max-width: 400px;
+    margin-top: 20px;
+    padding: 16px;
+    border-radius: 30px;
+    border: none;
+    font-size: 18px;
+    cursor: pointer;
+}
+
+.primary-btn {
+    background: #2e6f5e;
+    color: white;
+}
+
+.info-box {
+    margin: 2rem auto;
+    padding: 15px;
+    max-width: 400px;
+    border-radius: 20px;
+    background: #cfdedb;
+    color: #2c4a43;
+}
+
+.popup {
+    display: none;
+    position: fixed;
+    z-index: 1000;
+    left:0;
+    top:0;
+    width:100%;
+    height:100%;
+    background: rgba(0,0,0,0.5);
+    justify-content:center;
+    align-items:center;
+}
+
+.popup-content {
+    background:white;
+    width:90%;
+    max-width:400px;
+    padding:20px;
+    border-radius:20px;
+}
+
+.close-btn {
+    float:right;
+    font-size:22px;
+    cursor:pointer;
+}
+
+.result-box{
+    margin-top:20px;
+    padding:15px;
+    border-radius:15px;
+    background:#ffffff;
+    color:#2c4a43;
+}
+
+.safe { color:green; font-weight:bold;}
+.unsafe { color:red; font-weight:bold;}
+
+</style>
+</head>
+
+<body>
+
+<div class="logo">🍽️</div>
+<h1>FoodGuard AI</h1>
+<p class="subtitle">Detect contamination and ensure food safety without physical contact</p>
+
+<button class="primary-btn" onclick="openCamera()">📷 Scan Food</button>
+
+<input class="primary-btn" type="file" id="imageInput" accept="image/*">
+
+<button class="primary-btn" onclick="uploadFile()">Show Result</button>
+
+<div id="result" class="result-box"></div>
+<img id="previewImage" style="
+display:none;
+margin:20px auto;
+max-width:300px;
+width:100%;
+border-radius:15px;
+box-shadow:0 4px 10px rgba(0,0,0,0.2);
+">
+
+
+<div class="info-box">
+"Not sure about your food? Relax, we'll scan it for you!"
+</div>
+
+
+<!-- CAMERA POPUP -->
+<div id="cameraModal" class="popup">
+
+<div class="popup-content">
+
+<span class="close-btn" onclick="closeCamera()">&times;</span>
+
+<video id="camera" autoplay playsinline style="width:100%; border-radius:10px;"></video>
+
+<button onclick="captureImage()" class="primary-btn">
+Capture & Analyze
+</button>
+
+</div>
+
+</div>
+
+
+<script>
+
+let cameraStream=null
+let imageBlob=null
+
+
+// OPEN CAMERA
+async function openCamera(){
+
+document.getElementById("cameraModal").style.display="flex"
+
+try{
+
+cameraStream=await navigator.mediaDevices.getUserMedia({
+video:{facingMode:"environment"}
+})
+
+document.getElementById("camera").srcObject=cameraStream
+
+}catch(err){
+
+alert("Camera not accessible")
+
+}
+
+}
+
+
+// CLOSE CAMERA
+function closeCamera(){
+
+document.getElementById("cameraModal").style.display="none"
+
+if(cameraStream){
+
+cameraStream.getTracks().forEach(track=>track.stop())
+
+}
+
+}
+
+
+// CAPTURE IMAGE
+function captureImage(){
+
+const video=document.getElementById("camera")
+
+const canvas=document.createElement("canvas")
+
+canvas.width=video.videoWidth
+canvas.height=video.videoHeight
+
+canvas.getContext("2d").drawImage(video,0,0)
+
+canvas.toBlob(async function(blob){
+
+imageBlob=blob
+
+// SHOW PREVIEW CENTERED
+const preview=document.getElementById("previewImage")
+
+preview.src=URL.createObjectURL(blob)
+
+preview.style.display="block"
+
+closeCamera()
+
+analyzeImage()
+
+
+},"image/jpeg")
+
+}
+
+
+// FILE UPLOAD
+function uploadFile(){
+
+const file=document.getElementById("imageInput").files[0]
+
+if(!file){
+
+alert("Select image first")
+
+return
+
+}
+
+imageBlob=file
+
+// SHOW PREVIEW (CENTERED)
+const preview=document.getElementById("previewImage")
+
+preview.src=URL.createObjectURL(file)
+
+preview.style.display="block"
+
+analyzeImage()
+
+}
+
+
+
+// SEND TO BACKEND
+async function analyzeImage(){
+
+const formData=new FormData()
+
+formData.append("file",imageBlob,"image.jpg")
+
+document.getElementById("result").innerHTML="Analyzing..."
+
+
+try{
+
+const response=await fetch(
+
+"http://127.0.0.1:8000/analyze",
+
+{
+
+method:"POST",
+
+body:formData
+
+}
+
+)
+
+const data=await response.json()
+
+const safeClass=data.safe_to_eat?"safe":"unsafe"
+
+document.getElementById("result").innerHTML=`
+
+<h3>${data.food_name}</h3>
+
+<p class="${safeClass}">
+${data.safe_to_eat?"SAFE TO EAT":"NOT SAFE TO EAT"}
+</p>
+
+<p>Confidence: ${Math.round(data.confidence*100)}%</p>
+
+<p>Risk Level: ${data.risk_level}</p>
+
+<p>${data.reason}</p>
+
+`
+
+}catch(err){
+
+document.getElementById("result").innerHTML="Error analyzing image"
+
+}
+
+}
+
+</script>
+
+</body>
+</html>
